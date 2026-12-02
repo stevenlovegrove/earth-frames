@@ -1,0 +1,10 @@
+[package]
+name = "earth-frames"
+version = "0.1.0"
+edition = "2021"
+description = "An ellipsoid of revolution and the frames of a place on it: geodetic coordinates, ECEF, and east-north-up, in f64 with no dependencies"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/stevenlovegrove/earth-frames"
+
+[dependencies]
