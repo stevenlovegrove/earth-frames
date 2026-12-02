@@ -79,6 +79,14 @@ impl Ellipsoid {
         self.a_m / (1.0 - self.e2() * sl * sl).sqrt()
     }
 
+    /// The radius of curvature in the meridian at a latitude, metres: an arc of a meridian is this times the change
+    /// of latitude. (An arc of a parallel is the prime vertical's radius times cos φ times the change of longitude.)
+    pub fn meridional_radius_m(&self, lat_rad: f64) -> f64 {
+        let sl = lat_rad.sin();
+        let w2 = 1.0 - self.e2() * sl * sl;
+        self.a_m * (1.0 - self.e2()) / (w2 * w2.sqrt())
+    }
+
     /// The ECEF position of a place.
     pub fn ecef(&self, g: Geodetic) -> [f64; 3] {
         let (sl, cl) = g.lat_rad.sin_cos();
@@ -285,6 +293,30 @@ mod tests {
                     assert!((up[i] - c[i]).abs() < 1e-11, "{e:?}: {up:?} {c:?}");
                 }
             }
+        }
+    }
+
+    /// The radii of curvature are what arcs measure: a small step of latitude moves a place by the meridional
+    /// radius times the step, and a small step of longitude by the prime vertical's times cos φ times the step, by
+    /// `ecef` and a chord. At the equator and the pole they are the values the ellipsoid's axes give
+    /// (b²/a and a; a²/b for both).
+    #[test]
+    fn the_radii_of_curvature_are_what_arcs_measure() {
+        let dist = |a: [f64; 3], b: [f64; 3]| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
+        let d = 1e-6;
+        for e in SHAPES {
+            for lat in [-1.4_f64, -0.6, 0.0, 0.3, 1.0, 1.5] {
+                let at = |lat, lon| e.ecef(Geodetic::new(lat, lon, 0.0));
+                let north = dist(at(lat - d, 0.2), at(lat + d, 0.2)) / (2.0 * d);
+                let east = dist(at(lat, 0.2 - d), at(lat, 0.2 + d)) / (2.0 * d);
+                assert!((north / e.meridional_radius_m(lat) - 1.0).abs() < 1e-8, "{e:?} {lat}: {north}");
+                assert!((east / (e.prime_vertical_radius_m(lat) * lat.cos()) - 1.0).abs() < 1e-8, "{e:?} {lat}: {east}");
+            }
+            let (a, b) = (e.a_m, e.b_m());
+            assert!((e.meridional_radius_m(0.0) / (b * b / a) - 1.0).abs() < 1e-14);
+            assert!((e.prime_vertical_radius_m(0.0) / a - 1.0).abs() < 1e-14);
+            assert!((e.meridional_radius_m(FRAC_PI_2) / (a * a / b) - 1.0).abs() < 1e-12);
+            assert!((e.prime_vertical_radius_m(FRAC_PI_2) / (a * a / b) - 1.0).abs() < 1e-12);
         }
     }
 
